@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Calculadora de reducciones para 1.5 °C (2030)</title>
+<style>
+  :root{
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial;
+    --bg:#0b1f1b;       /* fondo oscuro verdoso */
+    --card:#142b26;     /* tarjetas más claras */
+    --muted:#9caea9;    /* texto atenuado */
+    --accent:#00b37d;   /* verde brillante */
+    --text:#e6f2ed;     /* texto principal claro */
+  }
+
+  /* Tema claro azuloso */
+ body.light {
+  --bg: #eaf6ff;        /* fondo celeste claro */
+  --card: #ffffff;      /* tarjetas blancas */
+  --muted: #4a6c82;     /* texto atenuado */
+  --accent: #0077cc;    /* azul brillante */
+  --text: #1a2b3c;      /* texto oscuro */
+ }
+
+  body{background:var(--bg); margin:0; padding:24px; color:var(--text);}
+  .container{max-width:920px;margin:0 auto;}
+  header h1{margin:0 0 6px;font-size:22px;color:#a5f3cf}
+  header p{margin:0;color:var(--muted);font-size:13px}
+  .card{background:var(--card); padding:18px;border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,0.4); margin-top:16px;}
+  
+  /* 📌 Ajustes para inputs y columnas */
+  .row{
+    display:flex;
+    gap:20px;           /* más espacio entre cuadros */
+    flex-wrap:wrap;     /* que bajen si no caben */
+    margin-bottom:12px;
+  }
+  .col{
+    flex:1 1 200px;     /* base de 200px */
+    min-width:180px;    /* no menos de 180px */
+  }
+
+  label{font-size:13px;color:#a5f3cf}
+  input[type=number], input[type=text], select{
+    width:100%;         
+    box-sizing:border-box;
+    padding:10px 12px;  /* más aire interno */
+    border:1px solid #334d46;
+    border-radius:8px;
+    font-size:14px;
+    background:#0f2924;
+    color:var(--text);
+  }
+  .controls{display:flex;gap:8px;align-items:center}
+  button{background:var(--accent);color:#0b1f1b;border:none;padding:10px 14px;border-radius:8px;cursor:pointer;font-weight:600}
+  button.secondary{background:#334d46;color:#a5f3cf}
+  .result{font-size:18px;font-weight:700;margin-top:8px}
+  .negative {
+    color: #f87171 !important; /* rojo */
+  }
+
+  .muted{color:var(--muted);font-size:13px}
+  table{width:100%;border-collapse:collapse;margin-top:12px}
+  th,td{padding:8px;border-bottom:1px solid #1e3d35;text-align:right;font-family:monospace}
+  th{text-align:left;background:#1a332d;color:#a5f3cf}
+  .chart{width:100%;height:220px;background:#0f2924;border-radius:8px;padding:12px;box-sizing:border-box}
+  .note{font-size:13px;color:var(--muted);margin-top:8px}
+  a.download{display:inline-block;margin-top:8px;color:var(--accent);text-decoration:none;font-weight:600}
+  @media (max-width:640px){ .row{flex-direction:column} }
+
+</style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <button id="themeToggle" class="secondary" style="float:right">🌗 Tema</button>
+      <h1>🌡️ Calculadora: reducciones porcentuales de CO2 necesarias a nivel global para mantener el calentamiento global bajo el límite de 1.5 °C</h1>
+      <p>Calcule la tasa anual compuesta requerida de aquí a 2030. El planeta ya se ha calentado alrededor de 1.2–1.3 °C respecto a la era preindustrial. El 1.5 °C es un límite fijado en los Acuerdos de París (2015) como objetivo máximo deseable para frenar los peores impactos del cambio climático. ¿Qué implica mantenernos por debajo de 1.5 °C? según el IPCC: 1. Las emisiones de CO₂ deben caer casi un 50 % para 2030 respecto a 2010. 2. Alcanzar cero neto de emisiones en 2050 aproximadamente. 3. Transformaciones profundas en energía, transporte, agricultura, consumo y uso del suelo.</p>
+    </header>
+
+    <!-- Parámetros -->
+    <section class="card" aria-labelledby="inputs-title">
+      <h2 id="inputs-title" style="font-size:15px;margin:0 0 10px">Parámetros</h2>
+
+      <div class="row">
+        <div class="col">
+          <label for="startYear">Año de inicio</label>
+          <input id="startYear" type="number" min="1900" max="2029" />
+          <div class="muted">Debe ser &lt; 2030 (actual detectado automáticamente).</div>
+        </div>
+
+        <div class="col">
+          <label for="targetSelect">Objetivo de reducción</label>
+          <select id="targetSelect">
+            <option value="42">42 %</option>
+            <option value="45">45 %</option>
+            <option value="custom">Personalizado...</option>
+          </select>
+        </div>
+
+        <div class="col" id="customContainer" style="display:none;">
+          <label for="customTarget">Reducción personalizada (%)</label>
+          <input id="customTarget" type="number" min="0" max="100" step="0.1" value="50" />
+        </div>
+
+        <div class="col">
+          <label for="baseline">Emisiones inicio (opcional)</label>
+          <input id="baseline" type="text" value="100" />
+          <small style="color:#9caea9;line-height:1.5">
+  	👉 Si dejas <strong>100</strong>, se interpreta como un valor de referencia normalizado (100%).<br>
+  	👉 También puedes ingresar un valor <strong>real en GtCO₂e</strong> (ejemplo: 40 para ~40 GtCO₂e globales en 2025).<br>
+  	El cálculo ajustará la trayectoria de reducción según lo que indiques.
+	</small>
+
+        </div>
+      </div>
+
+      <div class="row controls">
+        <button id="computeBtn">Calcular</button>
+        <button class="secondary" id="resetBtn" type="button">Restablecer</button>
+        <div style="margin-left:auto;text-align:right">
+          <div class="muted">Resultados</div>
+          <div id="status" class="result">—</div>
+        </div>
+      </div>
+
+      <div id="error" class="muted" style="color:#f87171"></div>
+    </section>
+
+    <!-- Salida -->
+    <section id="output" class="card" style="display:none">
+      <h2 style="font-size:15px;margin:0 0 10px">Salida</h2>
+
+      <div class="row">
+        <div style="flex:1 1 360px;">
+          <div><strong>Tasa anual compuesta requerida:</strong></div>
+          <div id="annualResult" style="font-size:22px;margin-top:6px">—</div>
+          <div class="muted" id="interpretation"></div>
+          <a id="downloadCsv" class="download" href="#" download="trayectoria_emisiones.csv" style="display:none">Descargar tabla CSV</a>
+        </div>
+
+        <div style="flex:1 1 360px;">
+          <div class="chart" id="chart" role="img" aria-label="Gráfico de trayectoria de emisiones"></div>
+        </div>
+      </div>
+
+      <div id="tableWrap" style="margin-top:14px;overflow:auto">
+        <table id="yearTable">
+          <thead>
+            <tr><th>Año</th><th>Emisiones</th><th>Reducción anual (%)</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+
+      <div class="note">Nota: fórmula <code>r = 1 - (1 - target)^(1/n)</code>, donde <code>n = 2030 - añoInicio</code>.  
+      Año actual detectado: <span id="currentYearNote"></span>.</div>
+    </section>
+
+    <!-- Explicación 1.5 °C -->
+    <section class="card">
+      <h2 style="font-size:15px;margin:0 0 10px">¿Por qué el límite de 1.5 °C?</h2>
+      <p style="font-size:14px;line-height:1.5;color:var(--muted)">
+        El objetivo de <strong>1.5 °C</strong> proviene del Acuerdo de París y de la ciencia climática (IPCC). 
+        Superar ese umbral aumenta drásticamente los riesgos de <em>eventos extremos</em> (olas de calor, sequías, lluvias intensas, 	inundaciones, incendios forestales), 
+        la pérdida de <em>ecosistemas clave</em> como los arrecifes de coral, y la posibilidad de 
+        <em>cambios irreversibles</em> en el sistema climático (colapso de capas de hielo, liberación de metano del permafrost).  
+        Limitar el calentamiento a 1.5 °C no elimina todos los impactos, pero reduce significativamente las amenazas 
+        en comparación con 2 °C o más. En resumen: <strong>cada décima de grado importa</strong>.
+      </p>
+
+      <!-- Mini gráfico comparativo -->
+      <div style="margin-top:14px;">
+        <svg width="100%" height="90" xmlns="http://www.w3.org/2000/svg">
+          <rect width="100%" height="100%" fill="#0f2924" rx="8"/>
+          <rect x="20" y="20" width="200" height="18" fill="#00b37d" rx="4"/>
+          <text x="230" y="34" fill="#a5f3cf" font-size="13">1.5 °C → Riesgos altos pero manejables</text>
+          <rect x="20" y="55" width="320" height="18" fill="#e63946" rx="4"/>
+          <text x="350" y="69" fill="#f8d7da" font-size="13">2 °C → Riesgos mucho más graves</text>
+        </svg>
+      </div>
+    </section>
+  </div>
+
+<script>
+(function(){
+  const now = new Date().getFullYear();
+  const startInput = document.getElementById('startYear');
+  startInput.value = now;
+  startInput.min = 1900;
+  startInput.max = 2029;
+
+  const targetSelect = document.getElementById('targetSelect');
+  const customContainer = document.getElementById('customContainer');
+  const customTarget = document.getElementById('customTarget');
+  const baselineInput = document.getElementById('baseline');
+
+  const computeBtn = document.getElementById('computeBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const status = document.getElementById('status');
+  const errorDiv = document.getElementById('error');
+
+  const outputSection = document.getElementById('output');
+  const annualResult = document.getElementById('annualResult');
+  const interpretation = document.getElementById('interpretation');
+  const chartDiv = document.getElementById('chart');
+  const tbody = document.querySelector('#yearTable tbody');
+  const downloadCsv = document.getElementById('downloadCsv');
+  const currentYearNote = document.getElementById('currentYearNote');
+  currentYearNote.textContent = now;
+  const themeToggle = document.getElementById('themeToggle');
+
+  themeToggle.addEventListener('click', () => {
+    document.body.classList.toggle('light');
+    themeToggle.textContent = document.body.classList.contains('light')
+     ? "🌞 Claro"
+     : "🌙 Oscuro";
+  });
+
+
+  targetSelect.addEventListener('change', () => {
+    customContainer.style.display = targetSelect.value === 'custom' ? '' : 'none';
+  });
+
+  function parseBaseline(raw){
+    if (!raw) return 100;
+    raw = raw.replace(',', '.').trim();
+    const v = Number(raw);
+    if (isNaN(v) || !isFinite(v)) return null;
+    return v;
+  }
+
+  function computeAndRender(){
+    errorDiv.textContent = '';
+    outputSection.style.display = 'none';
+    chartDiv.innerHTML = '';
+
+    const startYear = Number(startInput.value);
+    const n = 2030 - startYear;
+    if (n <= 0) {
+      errorDiv.textContent = 'El año de inicio debe ser anterior a 2030.';
+      status.textContent = 'Error';
+      return;
+    }
+
+    let targetPerc = targetSelect.value === 'custom'
+      ? Number(customTarget.value)
+      : Number(targetSelect.value);
+
+    if (isNaN(targetPerc) || targetPerc <= 0 || targetPerc >= 100) {
+      errorDiv.textContent = 'Objetivo de reducción no válido.';
+      status.textContent = 'Error';
+      return;
+    }
+
+    const baseline = parseBaseline(baselineInput.value);
+    if (baseline === null || baseline <= 0) {
+      errorDiv.textContent = 'Valor de emisiones inicial inválido.';
+      status.textContent = 'Error';
+      return;
+    }
+
+    const targetFactor = 1 - targetPerc/100;
+    const annualRate = 1 - Math.pow(targetFactor, 1/n);
+    const annualPct = annualRate * 100;
+
+    let value = baseline;
+    const years = [];
+    for (let i = 0; i <= n; i++){
+      years.push({ year: startYear + i, value: value });
+      value *= (1 - annualRate);
+    }
+
+    annualResult.textContent = '-' + annualPct.toFixed(2) + ' % anual';
+    annualResult.classList.add('negative');
+
+
+    interpretation.textContent = `Objetivo: ${targetPerc}% acumulado para 2030. Quedan ${n} años desde ${startYear}.`;
+    status.textContent = 'Listo';
+    outputSection.style.display = '';
+
+    tbody.innerHTML = '';
+    years.forEach((r,i) => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${r.year}</td><td>${r.value.toFixed(2)}</td><td>${i===0?'-':annualPct.toFixed(2)+'%'}</td>`;
+      tbody.appendChild(tr);
+    });
+
+    const w = chartDiv.clientWidth || 360;
+    const h = chartDiv.clientHeight || 220;
+    const padding = 40;
+
+    const minY = 0;
+    const maxY = Math.max(...years.map(r=>r.value));
+    const minX = years[0].year;
+    const maxX = years[years.length-1].year;
+
+    function xScale(year){ return padding + (year-minX)/(maxX-minX)*(w-2*padding); }
+    function yScale(val){ return h - padding - (val-minY)/(maxY-minY)*(h-2*padding); }
+
+    let pathData = "";
+    years.forEach((r,i)=>{
+      const x = xScale(r.year), y = yScale(r.value);
+      pathData += (i===0 ? "M" : "L")+x+","+y;
+    });
+
+    const refLevels = [0.25,0.5,0.75];
+    let refLines = "";
+    refLevels.forEach(frac=>{
+      const yVal = baseline*(1-frac);
+      const y = yScale(yVal);
+      refLines += `<line x1="${padding}" y1="${y}" x2="${w-padding}" y2="${y}" stroke="#334d46" stroke-dasharray="4"/>`;
+      refLines += `<text x="${w-padding+4}" y="${y+4}" fill="#9caea9" font-size="11">${Math.round(frac*100)}%</text>`;
+    });
+
+    let svg = `<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">
+      <rect width="100%" height="100%" fill="#0f2924"/>
+      ${refLines}
+      <path d="${pathData}" fill="none" stroke="#00b37d" stroke-width="2"/>
+      <line x1="${padding}" y1="${h-padding}" x2="${w-padding}" y2="${h-padding}" stroke="#334d46"/>
+      <line x1="${padding}" y1="${padding}" x2="${padding}" y2="${h-padding}" stroke="#334d46"/>
+      <text x="${padding}" y="${h-padding+15}" fill="#9caea9" font-size="12">${minX}</text>
+      <text x="${w-padding}" y="${h-padding+15}" fill="#9caea9" font-size="12" text-anchor="end">${maxX}</text>
+      <text x="${padding-6}" y="${yScale(maxY)}" fill="#9caea9" font-size="12" text-anchor="end">${maxY.toFixed(0)}</text>
+      <text x="${padding-6}" y="${yScale(minY)}" fill="#9caea9" font-size="12" text-anchor="end">${minY}</text>
+    </svg>`;
+
+    chartDiv.innerHTML = svg;
+
+    const csvRows = [['Año','Emisiones']];
+    years.forEach(r => csvRows.push([r.year, r.value]));
+    const blob = new Blob([csvRows.map(r=>r.join(',')).join('\n')], {type:'text/csv'});
+    const url = URL.createObjectURL(blob);
+    downloadCsv.href = url;
+    downloadCsv.style.display = '';
+  }
+
+  computeBtn.addEventListener('click', computeAndRender);
+  resetBtn.addEventListener('click', () => {
+    startInput.value = now;
+    targetSelect.value = '42';
+    customContainer.style.display = 'none';
+    customTarget.value = '50';
+    baselineInput.value = '100';
+    status.textContent = '—';
+    annualResult.classList.remove('negative');
+    errorDiv.textContent = '';
+    outputSection.style.display = 'none';
+    chartDiv.innerHTML = '';
+  });
+})();
+</script>
+</body>
+</html>
